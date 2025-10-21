@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>常见概率分布可视化工具</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }
+        .container { display: flex; max-width: 1400px; margin: 0 auto; }
+        .sidebar { width: 300px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-right: 20px; overflow-y: auto; max-height: 80vh; }
+        .main { flex: 1; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .distribution { margin-bottom: 40px; }
+        .dist-title { font-size: 1.2em; font-weight: bold; margin-bottom: 10px; }
+        .scenario { font-style: italic; color: #666; margin-bottom: 15px; }
+        .example { background-color: #f8f9fa; padding: 15px; border-left: 4px solid #007bff; margin-top: 20px; border-radius: 4px; }
+        .example-title { font-weight: bold; color: #007bff; margin-bottom: 10px; }
+        .example-params { margin: 10px 0; font-weight: bold; }
+        .example-explain { margin: 10px 0; }
+        .socratic { font-style: italic; color: #28a745; margin-top: 10px; }
+        .param { margin-bottom: 10px; }
+        label { display: block; margin-bottom: 5px; }
+        input[type="range"] { width: 100%; }
+        .value { font-weight: bold; color: #007bff; }
+        canvas { max-height: 300px; width: 100% !important; }
+        select { width: 100%; padding: 5px; margin-bottom: 20px; }
+        .param-input { display: flex; align-items: center; }
+        .param-input input[type="number"] { width: 60px; margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <h1>常见概率分布可视化工具</h1>
+    <p>选择分布，调整参数，查看概率密度函数（PDF）或概率质量函数（PMF）图形、应用场景，以及一个贴合生活场景的案例解释。案例中包含参数含义的通俗讲解，并通过苏格拉底式提问引导你思考。</p>
+    
+    <div class="container">
+        <div class="sidebar">
+            <select id="distSelect">
+                <option value="normal">正态分布 (Normal)</option>
+                <option value="uniform">均匀分布 (Uniform)</option>
+                <option value="exponential">指数分布 (Exponential)</option>
+                <option value="poisson">泊松分布 (Poisson)</option>
+                <option value="binomial">二项分布 (Binomial)</option>
+                <option value="gamma">伽马分布 (Gamma)</option>
+                <option value="beta">Beta分布 (Beta)</option>
+                <option value="laplace">拉普拉斯分布 (Laplace)</option>
+                <option value="chi2">卡方分布 (Chi-squared)</option>
+                <option value="t">t分布 (Student's t)</option>
+                <option value="weibull">威布尔分布 (Weibull)</option>
+                <option value="lognormal">对数正态分布 (Log-normal)</option>
+                <option value="cauchy">柯西分布 (Cauchy)</option>
+                <option value="pareto">帕累托分布 (Pareto)</option>
+                <option value="bernoulli">伯努利分布 (Bernoulli)</option>
+                <option value="geometric">几何分布 (Geometric)</option>
+                <option value="negbinomial">负二项分布 (Negative Binomial)</option>
+                <option value="f">F分布 (F)</option>
+                <option value="rayleigh">瑞利分布 (Rayleigh)</option>
+            </select>
+            
+            <div id="params">
+                <!-- 参数将动态加载 -->
+            </div>
+        </div>
+        
+        <div class="main">
+            <div class="dist-title" id="distTitle">正态分布 (Normal)</div>
+            <div class="scenario" id="scenario">应用场景：测量误差、自然现象（如身高、体重）、金融回报率。</div>
+            <canvas id="chart"></canvas>
+            <div id="example" class="example">
+                <!-- 案例将动态加载 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('chart').getContext('2d');
+        let chart; // 将在初始化时创建
+
+        const distributions = {
+            normal: {
+                title: '正态分布 (Normal)',
+                scenario: '应用场景：测量误差、自然现象（如身高、体重）、金融回报率。',
+                example: `
+                    <div class="example-title">生活案例：成年男性身高分布</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        μ (均值)：人群“中心”身高，比如175cm——想想这是大多数人的“典型”高度。<br>
+                        σ (标准差)：身高“散布”程度，比如7cm——小σ时大家长得差不多，大σ时身高差异大。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形是一个对称的钟形曲线，峰值在μ=175cm（最常见身高），曲线宽度由σ控制：68%的人在μ±σ内（曲线主体），极矮或极高的人概率低（尾巴接近零）。这像一个“平衡的天平”，小偏差常见，大偏差罕见。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果你增加σ到14cm，身高曲线会变宽吗？为什么这会让“平均身高”预测更不确定？试想一个班级的学生：身高差异大时，你如何用这个曲线来猜“谁是中位数”？
+                    </div>
+                `,
+                params: { mu: { label: '均值 μ', min: -3, max: 3, step: 0.1, value: 0 }, sigma: { label: '标准差 σ', min: 0.1, max: 3, step: 0.1, value: 1 } },
+                pdf: (x, mu, sigma) => (1 / (sigma * Math.sqrt(2 * Math.PI))) * Math.exp(-Math.pow(x - mu, 2) / (2 * Math.pow(sigma, 2))),
+                range: [-5, 5],
+                discrete: false
+            },
+            uniform: {
+                title: '均匀分布 (Uniform)',
+                scenario: '应用场景：随机数生成、模拟实验、某些物理过程（如抛硬币扩展）。',
+                example: `
+                    <div class="example-title">生活案例：掷骰子结果</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        a (下界)：最小可能值，比如1——骰子的最小点数。<br>
+                        b (上界)：最大可能值，比如6——骰子的最大点数。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形是一条平直的“矩形”线，从a=1到b=6高度相同（每个点概率1/5=0.2），没有峰值或尾巴，就像一个“公平的盒子”，每个结果机会均等。这解释了为什么游戏设计时用它模拟纯随机。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果你把a改为0，b改为10，曲线会变宽吗？这如何影响“平均结果”的可靠性？想象一个抽奖：所有票等概率中奖，你会如何用这个图形说服朋友“每个人机会相同”？
+                    </div>
+                `,
+                params: { a: { label: '下界 a', min: 0, max: 5, step: 0.1, value: 0 }, b: { label: '上界 b', min: 1, max: 10, step: 0.1, value: 5 } },
+                pdf: (x, a, b) => (x >= a && x <= b) ? 1 / (b - a) : 0,
+                range: [0, 10],
+                discrete: false
+            },
+            exponential: {
+                title: '指数分布 (Exponential)',
+                scenario: '应用场景：等待时间（如服务时间）、故障间隔、放射性衰变。',
+                example: `
+                    <div class="example-title">生活案例：公交车等待时间</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        λ (率参数)：事件“发生速度”，比如0.2（每5分钟一班）——λ大时，等待短；小λ时，等待长。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形从x=0开始高点急降（短等待常见），然后尾巴缓慢拉长（长等待罕见）。这像“漏斗”：一开始机会高，后来越来越低，但“无记忆”——等了10分钟，下次仍从头算。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果λ增加到0.5，曲线会更陡吗？为什么这让“平均等待”变短？想想排队买咖啡：等了很久后，你还会觉得“下次快点”吗？这图形如何帮你决定是否换家店？
+                    </div>
+                `,
+                params: { lambda: { label: '率参数 λ', min: 0.1, max: 5, step: 0.1, value: 1 } },
+                pdf: (x, lambda) => x >= 0 ? lambda * Math.exp(-lambda * x) : 0,
+                range: [0, 10],
+                discrete: false
+            },
+            poisson: {
+                title: '泊松分布 (Poisson)',
+                scenario: '应用场景：稀有事件计数（如电话呼叫数、交通事故数）、队列理论。',
+                example: `
+                    <div class="example-title">生活案例：一小时内医院急诊到访数</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        λ (率参数)：平均事件数，比如5人/小时——λ是“预期中心”，图形峰值附近。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形是柱状（每个柱是整数计数概率），峰在λ=5（最可能），左右对称衰减，像“事件雨点”：偶尔多偶尔少，但总围绕平均。这帮医院预测忙碌峰值。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果λ变成10，柱子会移到右边吗？为什么高峰期事件更“波动”？想象交通高峰：事故率高时，你如何用这个图形规划备用路线？
+                    </div>
+                `,
+                params: { lambda: { label: '率参数 λ', min: 0.1, max: 20, step: 0.5, value: 5 } },
+                pdf: (k, lambda) => (Math.pow(lambda, k) * Math.exp(-lambda)) / factorial(k),
+                range: [0, 20],
+                discrete: true
+            },
+            binomial: {
+                title: '二项分布 (Binomial)',
+                scenario: '应用场景：独立试验成功次数（如抛硬币n次正面数、质量控制）。',
+                example: `
+                    <div class="example-title">生活案例：10次抛硬币正面数</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        n (试验次数)：总尝试数，比如10次——n大时，图形更平滑像正态。<br>
+                        p (成功概率)：单次成功率，比如0.5——p=0.5时对称，p偏时图形偏斜。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形是柱状，峰在n*p=5（预期成功），宽度随n增加，像“多次赌注”：小n波动大，大n稳定。这用于检验产品合格率。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果p=0.8，峰会移到右吗？为什么n=100时曲线像钟形？想想考试多选题：高正确率时，你如何用图形估算满分概率？
+                    </div>
+                `,
+                params: { n: { label: '试验次数 n', min: 1, max: 50, step: 1, value: 10 }, p: { label: '成功概率 p', min: 0.01, max: 0.99, step: 0.01, value: 0.5 } },
+                pdf: (k, n, p) => k >= 0 && k <= n ? (factorial(n) / (factorial(k) * factorial(n - k))) * Math.pow(p, k) * Math.pow(1 - p, n - k) : 0,
+                range: [0, 50],
+                discrete: true
+            },
+            gamma: {
+                title: '伽马分布 (Gamma)',
+                scenario: '应用场景：等待时间总和（如指数分布之和）、寿命分析、保险索赔。',
+                example: `
+                    <div class="example-title">生活案例：维修时间总和</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        α (形状)：事件“次数”，比如2（两次等待和）——α小时形更尖。<br>
+                        β (率)：单次“速度”，比如1——β大时曲线左移。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏，峰在(α-1)/β=1，尾部长像“累积疲劳”：短时间常见，长拖尾罕见。这预测项目总延误。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果α=5，曲线会更对称吗？为什么β小让尾巴更长？想象修车：多次小修总时长，你如何用图形决定“何时换新车”？
+                    </div>
+                `,
+                params: { alpha: { label: '形状参数 α', min: 0.5, max: 5, step: 0.1, value: 2 }, beta: { label: '率参数 β', min: 0.1, max: 5, step: 0.1, value: 1 } },
+                pdf: (x, alpha, beta) => {
+                    if (x <= 0) return 0;
+                    const gammaApprox = (z) => { 
+                        if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaApprox(1 - z)); 
+                        const g = 4.7421875; 
+                        let sum = 0.99999999999999709182; 
+                        sum += 571.0 / (z + 1); 
+                        sum += 1.1543209886555343432 / (z + 2); 
+                        return Math.sqrt(2 * Math.PI) * Math.pow(z + g - 0.5, z - 0.5) * Math.exp(-(z + g - 0.5)) * sum; 
+                    };
+                    return (Math.pow(beta, alpha) * Math.pow(x, alpha - 1) * Math.exp(-beta * x)) / gammaApprox(alpha);
+                },
+                range: [0, 10],
+                discrete: false
+            },
+            beta: {
+                title: 'Beta分布 (Beta)',
+                scenario: '应用场景：比例建模（如成功率先验）、贝叶斯统计、项目完成时间。',
+                example: `
+                    <div class="example-title">生活案例：产品缺陷率估计</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        α (成功“证据”)：正面观测数，比如2——α大时曲线右偏。<br>
+                        β (失败“证据”)：负面观测数，比如5——β大时左偏。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形在[0,1]间，模式(α-1)/(α+β-2)=0.2，像“信心区间”：α=β时对称，不等时偏。这更新贝叶斯信念。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果α=10, β=2，峰会右移吗？为什么这像“学习曲线”？想想A/B测试：更多数据后，你如何用图形调整产品策略？
+                    </div>
+                `,
+                params: { alpha: { label: '形状参数 α', min: 0.5, max: 5, step: 0.1, value: 2 }, beta: { label: '形状参数 β', min: 0.5, max: 5, step: 0.1, value: 2 } },
+                pdf: (x, alpha, beta) => {
+                    if (x <= 0 || x >= 1) return 0;
+                    const gammaApprox = (z) => { /* Reuse */ if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaApprox(1 - z)); const g = 4.7421875; let sum = 0.99999999999999709182; sum += 571.0 / (z + 1); sum += 1.1543209886555343432 / (z + 2); return Math.sqrt(2 * Math.PI) * Math.pow(z + g - 0.5, z - 0.5) * Math.exp(-(z + g - 0.5)) * sum; };
+                    const b = gammaApprox(alpha) * gammaApprox(beta) / gammaApprox(alpha + beta);
+                    return (Math.pow(x, alpha - 1) * Math.pow(1 - x, beta - 1)) / b;
+                },
+                range: [0, 1],
+                discrete: false
+            },
+            laplace: {
+                title: '拉普拉斯分布 (Laplace)',
+                scenario: '应用场景：误差建模（如中位数回归）、信号处理中的噪声。',
+                example: `
+                    <div class="example-title">生活案例：GPS定位误差</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        μ (位置)：中心点，比如0——误差“零点”。<br>
+                        b (尺度)：偏差“宽度”，比如1——b大时尾巴宽。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形双指数对称，尖峰在μ=0（零误差最可能），陡尾表示大误差罕见，像“V形山谷”：中位数主导。这比正态更鲁棒于异常。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果b=2，尾巴会变缓吗？为什么这适合“中位数”而非平均？想想导航App：大误差时，你如何用图形评估“可靠路径”？
+                    </div>
+                `,
+                params: { mu: { label: '位置 μ', min: -3, max: 3, step: 0.1, value: 0 }, b: { label: '尺度 b', min: 0.1, max: 3, step: 0.1, value: 1 } },
+                pdf: (x, mu, b) => (1 / (2 * b)) * Math.exp(-Math.abs(x - mu) / b),
+                range: [-5, 5],
+                discrete: false
+            },
+            chi2: {
+                title: '卡方分布 (Chi-squared)',
+                scenario: '应用场景：方差检验、拟合优度检验、自由度相关统计。',
+                example: `
+                    <div class="example-title">生活案例：样本方差检验</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        df (自由度)：独立变量数，比如5——df大时曲线更对称像正态。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏从0起，峰在df-2=3，尾部长表示大偏差罕见，像“正方形偏差总和”：小df波动大。这用于检验数据是否“正常”。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果df=20，曲线会右移并变窄吗？为什么大样本让检验更可靠？想想调查数据：偏差大时，你如何用图形判断“模型合适”？
+                    </div>
+                `,
+                params: { df: { label: '自由度 df', min: 1, max: 20, step: 1, value: 5 } },
+                pdf: (x, df) => {
+                    if (x <= 0) return 0;
+                    const gammaApprox = (z) => { /* Reuse */ if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaApprox(1 - z)); const g = 4.7421875; let sum = 0.99999999999999709182; sum += 571.0 / (z + 1); sum += 1.1543209886555343432 / (z + 2); return Math.sqrt(2 * Math.PI) * Math.pow(z + g - 0.5, z - 0.5) * Math.exp(-(z + g - 0.5)) * sum; };
+                    return (1 / (Math.pow(2, df/2) * gammaApprox(df/2))) * Math.pow(x, df/2 - 1) * Math.exp(-x / 2);
+                },
+                range: [0, 20],
+                discrete: false
+            },
+            t: {
+                title: 't分布 (Student\'s t)',
+                scenario: '应用场景：小样本均值检验、置信区间、贝叶斯先验。',
+                example: `
+                    <div class="example-title">生活案例：小样本平均工资估计</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        df (自由度)：样本大小相关，比如5——df小时尾巴厚，不确定大。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形钟形峰在0，但尾巴比正态厚（极端值更可能），像“小样本的模糊钟”：df增时接近正态。这用于小数据推断。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果df=30，尾巴会变薄吗？为什么小样本需“保守”估计？想想市场调研：少数据时，你如何用图形设置工资“安全区间”？
+                    </div>
+                `,
+                params: { df: { label: '自由度 df', min: 1, max: 30, step: 1, value: 5 } },
+                pdf: (x, df) => {
+                    const gammaApprox = (z) => { /* Reuse */ if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaApprox(1 - z)); const g = 4.7421875; let sum = 0.99999999999999709182; sum += 571.0 / (z + 1); sum += 1.1543209886555343432 / (z + 2); return Math.sqrt(2 * Math.PI) * Math.pow(z + g - 0.5, z - 0.5) * Math.exp(-(z + g - 0.5)) * sum; };
+                    const num = gammaApprox((df + 1)/2);
+                    const den = Math.sqrt(df * Math.PI) * gammaApprox(df/2);
+                    return num / den * Math.pow(1 + Math.pow(x, 2) / df, -(df + 1)/2);
+                },
+                range: [-5, 5],
+                discrete: false
+            },
+            weibull: {
+                title: '威布尔分布 (Weibull)',
+                scenario: '应用场景：寿命分析、风速建模、可靠性工程。',
+                example: `
+                    <div class="example-title">生活案例：灯泡寿命</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        k (形状)：故障“模式”，比如2（后期增加）——k<1早衰，k>1后期衰。<br>
+                        λ (尺度)：特征寿命，比如5小时——λ大时曲线右移。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏，峰在λ*(1-1/k)^{1/k}≈3.5，尾巴显示“浴缸曲线”：早中晚故障阶段。这预测产品耐用期。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果k=1，曲线像指数吗？为什么k=3让后期风险高？想想手机电池：寿命图形如何帮你决定“何时升级”？
+                    </div>
+                `,
+                params: { k: { label: '形状 k', min: 0.5, max: 5, step: 0.1, value: 2 }, lambda: { label: '尺度 λ', min: 1, max: 10, step: 0.1, value: 5 } },
+                pdf: (x, k, lambda) => x >= 0 ? (k / Math.pow(lambda, k)) * Math.pow(x / lambda, k - 1) * Math.exp(-Math.pow(x / lambda, k)) : 0,
+                range: [0, 15],
+                discrete: false
+            },
+            lognormal: {
+                title: '对数正态分布 (Log-normal)',
+                scenario: '应用场景：收入分布、股票价格、粒子大小。',
+                example: `
+                    <div class="example-title">生活案例：家庭收入分布</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        μ (对数均值)：log收入中心，比如10（实际e^10≈22000元）——μ大时整体右移。<br>
+                        σ (对数标准差)：收入“变异”，比如0.5——σ大时长尾更重。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏长尾（穷人多富人少），峰在exp(μ-σ²)≈8.2，像“乘法增长”：小变化放大。这解释财富不均。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果σ=1，长尾会更长吗？为什么收入“乘法”而非加法？想想投资回报：这个图形如何引导你评估“暴富”风险？
+                    </div>
+                `,
+                params: { mu: { label: '对数均值 μ', min: 0, max: 3, step: 0.1, value: 1 }, sigma: { label: '对数标准差 σ', min: 0.1, max: 1, step: 0.1, value: 0.5 } },
+                pdf: (x, mu, sigma) => x > 0 ? (1 / (x * sigma * Math.sqrt(2 * Math.PI))) * Math.exp(-Math.pow(Math.log(x) - mu, 2) / (2 * Math.pow(sigma, 2))) : 0,
+                range: [0.1, 20],
+                discrete: false
+            },
+            cauchy: {
+                title: '柯西分布 (Cauchy)',
+                scenario: '应用场景：谱线形状、比率统计、异常值建模。',
+                example: `
+                    <div class="example-title">生活案例：股票回报比率</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        x0 (位置)：中心比率，比如0——“零回报”。<br>
+                        γ (尺度)：波动范围，比如1——γ大时尾巴宽。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形钟形但极厚尾（极端回报可能），峰尖锐像“无限翅膀”：平均不存在。这警告金融“黑天鹅”。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果γ=0.5，峰更尖吗？为什么尾巴厚让平均无效？想想市场崩盘：这个图形如何让你重新思考“稳健投资”？
+                    </div>
+                `,
+                params: { x0: { label: '位置 x0', min: -3, max: 3, step: 0.1, value: 0 }, gamma: { label: '尺度 γ', min: 0.1, max: 3, step: 0.1, value: 1 } },
+                pdf: (x, x0, gamma) => (1 / Math.PI) * (gamma / (Math.pow(x - x0, 2) + Math.pow(gamma, 2))),
+                range: [-10, 10],
+                discrete: false
+            },
+            pareto: {
+                title: '帕累托分布 (Pareto)',
+                scenario: '应用场景：财富分布（80/20法则）、文件大小、地震强度。',
+                example: `
+                    <div class="example-title">生活案例：公司财富分布</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        xm (最小值)：门槛，比如1——最小财富单位。<br>
+                        α (形状)：尾巴“衰减”，比如1.5——α小尾重（不均大）。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形从xm=1起重尾下降（小公司多大公司少），像“权力法则”：少数巨头主导。这解释80/20规则。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果α=3，尾巴会短吗？为什么这像“赢家通吃”？想想互联网流量：少数网站占多数访问，你如何用图形优化内容策略？
+                    </div>
+                `,
+                params: { xm: { label: '最小值 xm', min: 1, max: 5, step: 0.1, value: 1 }, alpha: { label: '形状 α', min: 0.5, max: 5, step: 0.1, value: 2 } },
+                pdf: (x, xm, alpha) => x >= xm ? (alpha * Math.pow(xm, alpha)) / Math.pow(x, alpha + 1) : 0,
+                range: [1, 20],
+                discrete: false
+            },
+            bernoulli: {
+                title: '伯努利分布 (Bernoulli)',
+                scenario: '应用场景：二元事件（如是/否）、基础试验、机器学习分类。',
+                example: `
+                    <div class="example-title">生活案例：抛硬币一次结果</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        p (成功概率)：正面概率，比如0.5——p=0.5公平，p>0.5偏向成功。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形是两个柱：失败(1-p)在0，成功p在1，像“开关”：简单二选一，无中间。这是最基本随机试验。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果p=0.9，右柱会高吗？为什么这是二项的“砖块”？想想决策：高p时，你还会“赌”失败吗？这如何影响日常“是/否”选择？
+                    </div>
+                `,
+                params: { p: { label: '成功概率 p', min: 0.01, max: 0.99, step: 0.01, value: 0.5 } },
+                pdf: (k, p) => k === 1 ? p : (k === 0 ? 1 - p : 0),
+                range: [0, 1],
+                discrete: true
+            },
+            geometric: {
+                title: '几何分布 (Geometric)',
+                scenario: '应用场景：首次成功试验次数（如等第一个正面）、可靠性测试。',
+                example: `
+                    <div class="example-title">生活案例：连续抛硬币直到第一次正面</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        p (成功概率)：单次成功率，比如0.5——p大时，柱子左移（快成功）。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏柱状，P(X=k)=(1-p)^{k-1}p，峰在1（首次常见），尾巴长像“耐心游戏”：失败累积罕见长序列。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果p=0.1，尾巴会长吗？为什么平均尝试1/p？想想求职：低成功率时，你如何用图形保持动力？
+                    </div>
+                `,
+                params: { p: { label: '成功概率 p', min: 0.01, max: 0.99, step: 0.01, value: 0.5 } },
+                pdf: (k, p) => k >= 1 ? Math.pow(1 - p, k - 1) * p : 0,
+                range: [1, 20],
+                discrete: true
+            },
+            negbinomial: {
+                title: '负二项分布 (Negative Binomial)',
+                scenario: '应用场景：固定失败后首次成功次数（如r次失败后成功）、生态计数。',
+                example: `
+                    <div class="example-title">生活案例：钓鱼直到抓住r=3条鱼的尝试次数</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        r (成功次数)：目标成功数，比如3——r大时图形右移。<br>
+                        p (成功概率)：单次率，比如0.2——p大时峰左。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏柱状，峰在r(1-p)/p=12，尾部长像“坚持狩猎”：多失败常见，但总围绕预期。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果r=5，峰会右吗？为什么p小让变异大？想想销售目标：需多尝试时，你如何用图形规划“何时放弃”？
+                    </div>
+                `,
+                params: { r: { label: '成功次数 r', min: 1, max: 10, step: 1, value: 3 }, p: { label: '成功概率 p', min: 0.01, max: 0.99, step: 0.01, value: 0.2 } },
+                pdf: (k, r, p) => k >= r ? (factorial(k - 1, r - 1) * Math.pow(p, r) * Math.pow(1 - p, k - r)) : 0, // k total trials, r successes
+                range: [1, 30],
+                discrete: true
+            },
+            f: {
+                title: 'F分布 (F)',
+                scenario: '应用场景：方差比率检验、ANOVA分析、回归模型比较。',
+                example: `
+                    <div class="example-title">生活案例：两组学生成绩方差比较</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        d1 (分子df)：组1自由度，比如5——d1大时峰左。<br>
+                        d2 (分母df)：组2自由度，比如10——d2大时曲线窄。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏从0起，峰在d2*(d1-2)/(d1*(d2+2))≈0.4，像“比率偏差”：>1表示组1方差大。这检验组间一致性。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果d1=d2=∞，像什么分布？为什么大df让尾短？想想A/B测试：方差比高时，你如何用图形判断“哪组更好”？
+                    </div>
+                `,
+                params: { d1: { label: '分子df d1', min: 1, max: 20, step: 1, value: 5 }, d2: { label: '分母df d2', min: 1, max: 30, step: 1, value: 10 } },
+                pdf: (x, d1, d2) => {
+                    if (x <= 0) return 0;
+                    const gammaApprox = (z) => { /* Reuse */ if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaApprox(1 - z)); const g = 4.7421875; let sum = 0.99999999999999709182; sum += 571.0 / (z + 1); sum += 1.1543209886555343432 / (z + 2); return Math.sqrt(2 * Math.PI) * Math.pow(z + g - 0.5, z - 0.5) * Math.exp(-(z + g - 0.5)) * sum; };
+                    const num = (Math.pow(d1 * x, d1 / 2) * Math.pow(d2, d2 / 2)) / (Math.pow(d1 * x + d2, (d1 + d2) / 2));
+                    const den = (gammaApprox(d1 / 2) * gammaApprox(d2 / 2)) / gammaApprox((d1 + d2) / 2);
+                    return (d1 / d2) * num / den;
+                },
+                range: [0, 5],
+                discrete: false
+            },
+            rayleigh: {
+                title: '瑞利分布 (Rayleigh)',
+                scenario: '应用场景：信号幅度、风速、径向误差。',
+                example: `
+                    <div class="example-title">生活案例：无线信号强度</div>
+                    <div class="example-params">
+                        <strong>参数含义：</strong><br>
+                        σ (尺度)：信号“波动”，比如1——σ大时峰右移。
+                    </div>
+                    <div class="example-explain">
+                        <p>图形右偏从0起，峰在σ≈1，尾巴衰减像“波峰分布”：弱信号常见，强信号渐少。这模型2D正态的模。</p>
+                    </div>
+                    <div class="socratic">
+                        <strong>苏格拉底提问：</strong><br>
+                        如果σ=2，峰会移吗？为什么这是“距离”分布？想想WiFi覆盖：信号弱区多时，你如何用图形优化路由器位置？
+                    </div>
+                `,
+                params: { sigma: { label: '尺度 σ', min: 0.1, max: 3, step: 0.1, value: 1 } },
+                pdf: (x, sigma) => x >= 0 ? (x / Math.pow(sigma, 2)) * Math.exp(-Math.pow(x, 2) / (2 * Math.pow(sigma, 2))) : 0,
+                range: [0, 5],
+                discrete: false
+            }
+        };
+
+        function factorial(n, k) { // Binomial coefficient for negbin
+            if (k < 0 || k > n) return 0;
+            let res = 1;
+            for (let i = 0; i < k; i++) res *= (n - i) / (i + 1);
+            return res;
+        }
+
+        function factorial(n) {
+            if (n === 0 || n === 1) return 1;
+            let res = 1;
+            for (let i = 2; i <= n; i++) res *= i;
+            return res;
+        }
+
+        function updateParams(distKey) {
+            const dist = distributions[distKey];
+            document.getElementById('distTitle').textContent = dist.title;
+            document.getElementById('scenario').textContent = dist.scenario;
+            
+            let paramsHtml = '';
+            Object.keys(dist.params).forEach(key => {
+                const p = dist.params[key];
+                paramsHtml += `
+                    <div class="param">
+                        <label>${p.label}: <span class="value" id="${key}Value">${p.value}</span></label>
+                        <input type="range" id="${key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.value}" onchange="updateChart()">
+                        <div class="param-input"><input type="number" id="${key}Num" value="${p.value}" min="${p.min}" max="${p.max}" step="${p.step}" style="width:60px; margin-left:10px;" onchange="document.getElementById('${key}').value=this.value; document.getElementById('${key}Value').textContent=this.value; updateChart()"></div>
+                    </div>
+                `;
+            });
+            document.getElementById('params').innerHTML = paramsHtml;
+        }
+
+        function generateData(distKey) {
+            const dist = distributions[distKey];
+            const params = {};
+            Object.keys(dist.params).forEach(key => {
+                params[key] = parseFloat(document.getElementById(key).value || document.getElementById(key + 'Num').value);
+            });
+
+            const range = dist.range;
+            const step = dist.discrete ? 1 : (range[1] - range[0]) / 200;
+            const labels = [];
+            const data = [];
+            for (let x = range[0]; x <= range[1]; x += step) {
+                const val = x;
+                labels.push(val.toFixed(dist.discrete ? 0 : 1));
+                if (dist.discrete) {
+                    const k = Math.round(val);
+                    if (k >= (distKey === 'geometric' ? 1 : 0)) data.push(dist.pdf(k, ...Object.values(params)));
+                    else data.push(0);
+                } else {
+                    data.push(dist.pdf(val, ...Object.values(params)));
+                }
+            }
+            return { labels, data };
+        }
+
+        function updateChart() {
+            const select = document.getElementById('distSelect');
+            const distKey = select.value;
+            const dist = distributions[distKey];
+            const { labels, data } = generateData(distKey);
+            
+            if (!chart) {
+                chart = new Chart(ctx, {
+                    type: dist.discrete ? 'bar' : 'line',
+                    data: { labels, datasets: [{ label: 'PDF/PMF', data, borderColor: 'rgb(54, 162, 235)', backgroundColor: dist.discrete ? 'rgba(54, 162, 235, 0.5)' : 'rgba(54, 162, 235, 0.1)', tension: 0.4, fill: !dist.discrete }] },
+                    options: {
+                        responsive: true,
+                        scales: { x: { title: { display: true, text: 'x' } }, y: { title: { display: true, text: 'Density/Probability' }, beginAtZero: true } },
+                        plugins: { title: { display: true, text: `${dist.title} (当前参数)` }, legend: { display: false } }
+                    }
+                });
+            } else {
+                chart.data.labels = labels;
+                chart.data.datasets[0].data = data;
+                chart.options.plugins.title.text = `${dist.title} (当前参数)`;
+                chart.update('none');
+            }
+            
+            document.getElementById('example').innerHTML = dist.example;
+            
+            // Sync number inputs
+            Object.keys(dist.params).forEach(key => {
+                const rangeVal = document.getElementById(key).value;
+                if (document.getElementById(key + 'Num')) document.getElementById(key + 'Num').value = rangeVal;
+                document.getElementById(key + 'Value').textContent = rangeVal;
+            });
+        }
+
+        // 初始化
+        document.getElementById('distSelect').addEventListener('change', function() {
+            updateParams(this.value);
+            updateChart();
+        });
+        updateParams('normal');
+        updateChart();
+    </script>
+</body>
+</html>
